@@ -1,0 +1,41 @@
+/** @file CSPPort.idl
+ * @brief CSPデータポートの転送と準備状態の確認に使うCORBAインターフェース
+ */
+#ifndef OPENRTM_LUA_CSP_PORT_IDL
+#define OPENRTM_LUA_CSP_PORT_IDL
+#include "DataPort.idl"
+
+#pragma prefix "openrtm.aist.go.jp"
+module CSP
+{
+  /** @brief CSP入力ポートが公開する受信操作 */
+  interface InPortCsp
+  {
+    /** @brief 受信データを入力ポートへ渡す
+     * @param data 受信したバイト列
+     * @return 受信処理の結果
+     */
+    RTC::PortStatus put(in RTC::OctetSeq data);
+    /** @brief 入力側がデータを受け取れるか確認する
+     * @param retry 再探索の問い合わせならtrue
+     * @return 書き込み可能ならtrue
+     */
+    boolean is_writable(in boolean retry);
+  };
+
+  /** @brief CSP出力ポートが公開する取得操作 */
+  interface OutPortCsp
+  {
+    /** @brief 出力ポートからデータを取得する
+     * @param data 取得したバイト列
+     * @return 取得処理の結果
+     */
+    RTC::PortStatus get(out RTC::OctetSeq data);
+    /** @brief 出力側からデータを取得できるか確認する
+     * @param retry 再探索の問い合わせならtrue
+     * @return 読み取り可能ならtrue
+     */
+    boolean is_readable(in boolean retry);
+  };
+};
+#endif

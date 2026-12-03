@@ -32,6 +32,10 @@ local PeriodicExecutionContext = require "openrtm.PeriodicExecutionContext"
 local Factory = require "openrtm.Factory"
 local FactoryLua = Factory.FactoryLua
 local OpenHRPExecutionContext = require "openrtm.OpenHRPExecutionContext"
+local ExtTrigExecutionContext = require "openrtm.ExtTrigExecutionContext"
+local EventDrivenExecutionContext = require "openrtm.EventDrivenExecutionContext"
+local MultilayerCompositeEC = require "openrtm.MultilayerCompositeEC"
+local LocalServiceAdmin = require "openrtm.LocalServiceAdmin"
 local SimulatorExecutionContext = require "openrtm.SimulatorExecutionContext"
 local LogstreamBase = require "openrtm.LogstreamBase"
 local LogstreamFactory = LogstreamBase.LogstreamFactory
@@ -482,6 +486,10 @@ function Manager:shutdown()
 		self.shutdown_start = true
 		self._listeners.manager_:preShutdown()
 		self:shutdownComponents()
+		if self._localServices then
+			self._localServices:finalize()
+			self._localServices = nil
+		end
 		self:shutdownManagerServant()
 		self:shutdownNaming()
 		self:shutdownORB()
@@ -532,7 +540,7 @@ function Manager:activateManager()
 	local sdofactory_ = SdoServiceConsumerFactory:instance()
 	self._config:setProperty("sdo.service.consumer.available_services",
 								StringUtil.flatten(sdofactory_:getIdentifiers()))
-	return true
+	return self:initLocalService()
 end
 
 -- マネージャ実行
@@ -1419,7 +1427,15 @@ function Manager:initORB()
 		self._orb:loadidlfile(Manager:findIdLFile("OpenRTM.idl"))
 		self._orb:loadidlfile(Manager:findIdLFile("DataPort.idl"))
 		self._orb:loadidlfile(Manager:findIdLFile("DataPort_OpenRTM.idl"))
+		self._orb:loadidlfile(Manager:findIdLFile("CSPPort.idl"))
+		-- 共有メモリを使える環境では、容量を扱うCDR処理を準備してからIDLを読み込む。
+		local sharedMemory = require "openrtm.SharedMemory"
+		if sharedMemory.isAvailable() then
+			sharedMemory.prepareCodec()
+			self._orb:loadidlfile(Manager:findIdLFile("SharedMemory.idl"))
+		end
 		self._orb:loadidlfile(Manager:findIdLFile("Manager.idl"))
+		self._orb:loadidlfile(Manager:findIdLFile("ComponentObserver.idl"))
 		self._orb:loadidlfile(Manager:findIdLFile("InterfaceDataTypes.idl"))
 	end
 	self._ReturnCode_t = self._orb.types:lookup("::RTC::ReturnCode_t").labelvalue
@@ -1526,6 +1542,9 @@ function Manager:initExecContext()
 	self._rtcout:RTC_TRACE("Manager.initExecContext()")
 	PeriodicExecutionContext.Init(self)
 	OpenHRPExecutionContext.Init(self)
+	ExtTrigExecutionContext.Init()
+	EventDrivenExecutionContext.Init()
+	MultilayerCompositeEC.Init()
 	SimulatorExecutionContext.Init(self)
 
 	return true
@@ -1608,7 +1627,16 @@ end
 -- ローカルサービス初期化
 -- @return true：初期化成功、false：初期化失敗
 function Manager:initLocalService()
-	return true
+	if not self._localServices then
+		self._localServices = LocalServiceAdmin.new(self._listeners.localservice_, self._rtcout)
+	end
+	return self._localServices:init(self._config:getNode("manager.local_service"))
+end
+
+-- ローカルサービスの管理オブジェクトを取得する
+-- @return 管理オブジェクト（初期化前はnil）
+function Manager:getLocalServiceAdmin()
+	return self._localServices
 end
 
 -- 全RTC終了処理

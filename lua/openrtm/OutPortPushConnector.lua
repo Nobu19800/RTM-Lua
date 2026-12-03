@@ -61,12 +61,12 @@ OutPortPushConnector.new = function(info, consumer, listeners, buffer)
 			return DataPortStatus.PORT_OK
 		end
 
-		local Manager = require "openrtm.Manager"
-
-		local cdr_data = Manager:instance():cdrMarshal(data._data, data._type)
-		--print(#cdr_data)
-
-		return self._publisher:write(cdr_data, 0, 0)
+		self._dataType = data._type
+		local bytes = self:transformData("serialize", self:stampData("on_write", data._data), data._type)
+		if type(bytes) ~= "string" then
+			return DataPortStatus.PORT_ERROR
+		end
+		return self._publisher:write(bytes, 0, 0)
 	end
 
 	-- コネクタ切断
@@ -110,7 +110,7 @@ OutPortPushConnector.new = function(info, consumer, listeners, buffer)
 	end
 	-- 非アクティブ化
 	function obj:deactivate()
-		self._publisher:activate()
+		self._publisher:deactivate()
 	end
 	-- バッファ取得
 	-- @return バッファ
@@ -122,7 +122,8 @@ OutPortPushConnector.new = function(info, consumer, listeners, buffer)
 	-- @param profile コネクタプロファイル
 	-- @return パブリッシャー
 	function obj:createPublisher(info_)
-		local pub_type = info_.properties:getProperty("subscription_type","flush")
+		local pub_type = info_.properties:getProperty("io_mode",
+			info_.properties:getProperty("subscription_type", "flush"))
 		pub_type = StringUtil.normalize(pub_type)
 		return PublisherFactory:instance():createObject(pub_type)
 	end
@@ -190,6 +191,12 @@ OutPortPushConnector.new = function(info, consumer, listeners, buffer)
     obj._publisher:setConsumer(obj._consumer)
     obj._publisher:setBuffer(obj._buffer)
     obj._publisher:setListener(obj._profile, obj._listeners)
+	-- バッファへの書き込み時ではなく、パブリッシャが実際に送信するときに時刻を設定する。
+	-- @param bytes 送信するバイト列
+	-- @return 時刻設定後のバイト列
+    obj._publisher.stampOnSend = function(_, bytes)
+		return obj:stampBytes("on_send", bytes, obj._dataType)
+	end
 
     obj:onConnect()
 

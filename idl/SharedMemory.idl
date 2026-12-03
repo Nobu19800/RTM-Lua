@@ -1,0 +1,45 @@
+/** @file SharedMemory.idl
+ * @brief データポートの名前付き共有メモリを制御するCORBAインターフェース
+ */
+#ifndef OPENRTM_LUA_SHARED_MEMORY_IDL
+#define OPENRTM_LUA_SHARED_MEMORY_IDL
+#include "DataPort_OpenRTM.idl"
+
+module OpenRTM
+{
+  /** @brief 共有メモリの両端で公開する制御操作 */
+  interface PortSharedMemory
+  {
+    /** @brief 相手側が作成した共有メモリを開く
+     * @param memory_size 共有メモリの容量［バイト］
+     * @param shm_address 共有メモリ名
+     */
+    void open_memory(in unsigned long long memory_size, in string shm_address);
+    /** @brief 名前付き共有メモリを作成する
+     * @param memory_size 共有メモリの容量［バイト］
+     * @param shm_address 共有メモリ名
+     */
+    void create_memory(in unsigned long long memory_size, in string shm_address);
+    /** @brief 共有メモリを閉じる
+     * @param unlink バックエンドが名前の削除に対応する場合は削除する
+     */
+    void close_memory(in boolean unlink);
+    /** @brief 相手側の共有メモリ制御インターフェースを設定する
+     * @param sm 相手側のCORBA参照
+     */
+    void setInterface(in PortSharedMemory sm);
+    /** @brief 共有メモリの長さヘッダのバイト順を設定する
+     * @param endian リトルエンディアンならtrue
+     */
+    void setEndian(in boolean endian);
+    /** @brief 共有メモリにデータを書き込み済みであることを通知する
+     * @return 受信処理の結果
+     */
+    PortStatus put();
+    /** @brief 送信データを共有メモリに書き込むよう要求する
+     * @return 書き込み処理の結果
+     */
+    PortStatus get();
+  };
+};
+#endif

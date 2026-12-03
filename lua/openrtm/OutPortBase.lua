@@ -8,6 +8,8 @@ Copyright (c) 2017 Nobuhiko Miyamoto
 ]]
 
 local OutPortBase= {}
+local OutPortDuplexConnector = require "openrtm.OutPortDuplexConnector"
+local ByteDataStreamBase = require "openrtm.ByteDataStreamBase"
 --_G["openrtm.OutPortBase"] = OutPortBase
 
 local oil = require "oil"
@@ -69,6 +71,8 @@ OutPortBase.new = function(name, data_type)
 	_data_type = "IDL:".._data_type..":1.0"
     obj._rtcout:RTC_DEBUG("setting dataport.data_type: "..tostring(data_type))
     obj:addProperty("dataport.data_type", _data_type)
+    obj:addProperty("dataport.marshaling_types",
+		table.concat(ByteDataStreamBase.getSerializerList(data_type), ","))
 
 
     local factory = PublisherFactory:instance()
@@ -106,6 +110,10 @@ OutPortBase.new = function(name, data_type)
 
 		self:initConsumers()
 		self:initProviders()
+		if StringUtil.includes(self._providerTypes, "csp_channel")
+			and StringUtil.includes(self._consumerTypes, "csp_channel") then
+			self:appendProperty("dataport.dataflow_type", "duplex")
+		end
 
 
 		local num = tonumber(self._properties:getProperty("connection_limit","-1"))
@@ -282,7 +290,7 @@ OutPortBase.new = function(name, data_type)
 
 
 			return self._ReturnCode_t.RTC_OK
-		elseif dflow_type == "pull" then
+		elseif dflow_type == "pull" or dflow_type == "duplex" then
 			local conn = self:getConnectorById(cprof.connector_id)
 			if conn == nil then
 				self._rtcout:RTC_ERROR("specified connector not found: "..cprof.connector_id)
@@ -290,6 +298,12 @@ OutPortBase.new = function(name, data_type)
 			end
 
 			local ret = conn:setConnectorInfo(profile)
+			-- プロバイダ公開後、相手の入力プロバイダを取得して同じコネクタに登録する。
+			if ret == self._ReturnCode_t.RTC_OK and dflow_type == "duplex" then
+				local consumer = self:createConsumer(cprof, prop)
+				if not consumer then return self._ReturnCode_t.BAD_PARAMETER end
+				conn:setConsumer(consumer)
+			end
 
 			if ret == self._ReturnCode_t.RTC_OK then
 				self._rtcout:RTC_DEBUG("subscribeInterfaces() successfully finished.")
@@ -340,7 +354,10 @@ OutPortBase.new = function(name, data_type)
 			self._rtcout:RTC_PARANOID("dataflow_type = push .... do nothing")
 			return self._ReturnCode_t.RTC_OK
 
-		elseif dflow_type == "pull" then
+		elseif dflow_type == "pull" or dflow_type == "duplex" then
+			if dflow_type == "duplex" and prop:getProperty("interface_type") ~= "csp_channel" then
+				return self._ReturnCode_t.BAD_PARAMETER
+			end
 			self._rtcout:RTC_PARANOID("dataflow_type = pull .... create PullConnector")
 
 			local provider = self:createProvider(cprof, prop)
@@ -387,6 +404,8 @@ OutPortBase.new = function(name, data_type)
 					connector = OutPortPushConnector.new(profile, consumer_,
 														self._listeners)
 
+				elseif provider_ ~= nil and prop:getProperty("dataflow_type") == "duplex" then
+					connector = OutPortDuplexConnector.new(profile, provider_, self._listeners)
 				elseif provider_  ~= nil then
 					connector = OutPortPullConnector.new(profile, provider_,
 														self._listeners)

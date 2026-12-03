@@ -77,7 +77,9 @@ InPort.new = function(name, value, data_type, buffer, read_block, write_block, r
 			return false
 		end
 
-		local r = self._connectors[1]:getBuffer():readable()
+		local connector = self._connectors[1]
+		if connector.isReadable then return connector:isReadable(false) end
+		local r = connector:getBuffer():readable()
 		if r > 0 then
 			self._rtcout:RTC_DEBUG("isNew() = True, readable data: "..r)
 			return true

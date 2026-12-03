@@ -8,6 +8,8 @@ Copyright (c) 2017 Nobuhiko Miyamoto
 ]]
 
 local InPortBase= {}
+local InPortDuplexConnector = require "openrtm.InPortDuplexConnector"
+local ByteDataStreamBase = require "openrtm.ByteDataStreamBase"
 --_G["openrtm.InPortBase"] = InPortBase
 
 local oil = require "oil"
@@ -78,6 +80,8 @@ InPortBase.new = function(name, data_type)
 	_data_type = string.gsub(_data_type, "::", "/")
 	_data_type = "IDL:".._data_type..":1.0"
     obj:addProperty("dataport.data_type", _data_type)
+    obj:addProperty("dataport.marshaling_types",
+		table.concat(ByteDataStreamBase.getSerializerList(data_type), ","))
 
     obj:addProperty("dataport.subscription_type", "Any")
     obj._value = nil
@@ -107,6 +111,10 @@ InPortBase.new = function(name, data_type)
 
 		self:initProviders()
 		self:initConsumers()
+		if StringUtil.includes(self._providerTypes, "csp_channel")
+			and StringUtil.includes(self._consumerTypes, "csp_channel") then
+			self:appendProperty("dataport.dataflow_type", "duplex")
+		end
 
 		local num = tonumber(self._properties:getProperty("connection_limit","-1"))
 		if num == nil then
@@ -233,7 +241,11 @@ InPortBase.new = function(name, data_type)
 		local dflow_type = prop:getProperty("dataflow_type")
 		dflow_type = StringUtil.normalize(dflow_type)
 
-		if dflow_type == "push" then
+		-- duplexでは相手に読み取り可否を問い合わせるため、CSPの転送形式が必要。
+		if dflow_type == "duplex" and prop:getProperty("interface_type") ~= "csp_channel" then
+			return self._ReturnCode_t.BAD_PARAMETER
+		end
+		if dflow_type == "push" or dflow_type == "duplex" then
 			self._rtcout:RTC_DEBUG("dataflow_type = push .... create PushConnector")
 
 
@@ -304,7 +316,7 @@ InPortBase.new = function(name, data_type)
 										CORBA_SeqUtil.refToVstring(cprof.ports),
 										prop)
 		--print(dflow_type)
-		if dflow_type == "push" then
+		if dflow_type == "push" or dflow_type == "duplex" then
 
 			local conn = self:getConnectorById(cprof.connector_id)
 			if conn == nil then
@@ -313,6 +325,12 @@ InPortBase.new = function(name, data_type)
 			end
 
 			local ret = conn:setConnectorInfo(profile)
+			-- プロバイダ公開後、相手の出力プロバイダを取得して同じコネクタに登録する。
+			if ret == self._ReturnCode_t.RTC_OK and dflow_type == "duplex" then
+				local consumer = self:createConsumer(cprof, prop)
+				if not consumer then return self._ReturnCode_t.BAD_PARAMETER end
+				conn:setConsumer(consumer)
+			end
 
 			if ret == self._ReturnCode_t.RTC_OK then
 				self._rtcout:RTC_DEBUG("subscribeInterfaces() successfully finished.")
@@ -371,7 +389,9 @@ InPortBase.new = function(name, data_type)
 		local ret = nil
 		local success, exception = oil.pcall(
 			function()
-				if provider_ ~= nil then
+				if provider_ ~= nil and prop:getProperty("dataflow_type") == "duplex" then
+					connector = InPortDuplexConnector.new(profile, provider_, self._listeners)
+				elseif provider_ ~= nil then
 					if self._singlebuffer then
 						--print(self._thebuffer)
 						connector = InPortPushConnector.new(profile, provider_,

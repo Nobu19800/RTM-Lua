@@ -1,0 +1,27 @@
+/** @file ComponentObserver.idl
+ * @brief RTCの状態変更を通知するSDOサービスのCORBAインターフェース
+ */
+#ifndef OPENRTM_LUA_COMPONENT_OBSERVER_IDL
+#define OPENRTM_LUA_COMPONENT_OBSERVER_IDL
+#include <SDOPackage.idl>
+
+module OpenRTM
+{
+  /** @brief Observerに通知する変更またはイベントの種別 */
+  enum StatusKind
+  {
+    COMPONENT_PROFILE, RTC_STATUS, EC_STATUS, PORT_PROFILE,
+    CONFIGURATION, HEARTBEAT, STATUS_KIND_NUM
+  };
+
+  /** @brief RTCの状態変更を受け取るObserver */
+  interface ComponentObserver : SDOPackage::SDOService
+  {
+    /** @brief 状態変更を応答不要の呼び出しで通知する
+     * @param status_kind 通知種別
+     * @param hint 変更内容を表す文字列
+     */
+    oneway void update_status(in StatusKind status_kind, in string hint);
+  };
+};
+#endif

@@ -62,12 +62,20 @@ end
 
 
 TestCORBA_RTCUtil = {}
-function TestCORBA_RTCUtil:test_component()
+-- ローカルRTCを使うCORBAユーティリティテストの初期化
+-- @return テスト用マネージャ
+local function startLocalManager()
 	local mgr = require "openrtm.Manager"
-	mgr:init({"-o","exec_cxt.periodic.type:SimulatorExecutionContext"})
+	-- These tests use local RTC references. Naming is exercised in CorbaNaming_test.
+	mgr:init({"-a", "-o", "naming.enable:NO", "-o", "exec_cxt.periodic.type:SimulatorExecutionContext"})
 	mgr:setModuleInitProc(MyModuleInit)
 	mgr:activateManager()
 	mgr:runManager(true)
+	return mgr
+end
+
+function TestCORBA_RTCUtil:test_component()
+	local mgr = startLocalManager()
 	local ReturnCode_t  = mgr._ReturnCode_t
 	local LifeCycleState = mgr:instance():getORB().types:lookup("::RTC::LifeCycleState").labelvalue
 
@@ -161,11 +169,7 @@ end
 
 
 function TestCORBA_RTCUtil:test_port()
-	local mgr = require "openrtm.Manager"
-	mgr:init({"-o","exec_cxt.periodic.type:SimulatorExecutionContext"})--,"-o","logger.file_name:stdout"})--,"-o","logger.log_level:DEBUG"})
-	mgr:setModuleInitProc(MyModuleInit)
-	mgr:activateManager()
-	mgr:runManager(true)
+	local mgr = startLocalManager()
 	local ReturnCode_t  = mgr._ReturnCode_t
 	local LifeCycleState = mgr:instance():getORB().types:lookup("::RTC::LifeCycleState").labelvalue
 
@@ -284,11 +288,7 @@ end
 
 
 function TestCORBA_RTCUtil:test_config()
-	local mgr = require "openrtm.Manager"
-	mgr:init({"-o","exec_cxt.periodic.type:SimulatorExecutionContext"})
-	mgr:setModuleInitProc(MyModuleInit)
-	mgr:activateManager()
-	mgr:runManager(true)
+	local mgr = startLocalManager()
 	local ReturnCode_t  = mgr._ReturnCode_t
 	local LifeCycleState = mgr:instance():getORB().types:lookup("::RTC::LifeCycleState").labelvalue
 

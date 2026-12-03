@@ -168,6 +168,9 @@ OutPortDSProvider.new = function()
 	function obj:convertReturn(status, data)
 		if status == BufferStatus.BUFFER_OK then
 			self:onBufferRead(data)
+			if self._connector and self._connector._dataType then
+				data = self._connector:stampBytes("on_send", data, self._connector._dataType)
+			end
 			self:onSend(data)
 			return self._PortStatus.PORT_OK, data
 		elseif status == BufferStatus.BUFFER_ERROR then

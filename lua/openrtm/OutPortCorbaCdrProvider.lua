@@ -28,22 +28,25 @@ local ConnectorDataListenerType = ConnectorListener.ConnectorDataListenerType
 
 
 
--- CorbaCdrインターフェースのOutPortProviderオブジェクト初期化
--- @return CorbaCdrインターフェースのOutPortProviderオブジェクト
-OutPortCorbaCdrProvider.new = function()
+-- 指定したIDLで出力側CDRサーバントを公開する
+-- @param repositoryId IDLリポジトリID（省略時はOutPortCdr）
+-- @param interfaceType 転送形式（既定はcorba_cdr）
+-- @return プロバイダ
+OutPortCorbaCdrProvider.new = function(repositoryId, interfaceType)
+	repositoryId = repositoryId or "IDL:OpenRTM/OutPortCdr:1.0"
 	local obj = {}
 	setmetatable(obj, {__index=OutPortProvider.new()})
 	local Manager = require "openrtm.Manager"
 	obj._PortStatus = Manager:instance():getORB().types:lookup("::OpenRTM::PortStatus").labelvalue
 
 
-	obj:setInterfaceType("corba_cdr")
+	obj:setInterfaceType(interfaceType or "corba_cdr")
 	obj._buffer = nil
 
 	local orb = Manager:instance():getORB()
-	obj._svr = orb:newservant(obj, nil, "IDL:OpenRTM/OutPortCdr:1.0")
+	obj._svr = orb:newservant(obj, nil, repositoryId)
 	local str = orb:tostring(obj._svr)
-	obj._objref = RTCUtil.getReference(orb, obj._svr,"IDL:OpenRTM/OutPortCdr:1.0")
+	obj._objref = RTCUtil.getReference(orb, obj._svr, repositoryId)
 
 	table.insert(obj._properties, NVUtil.newNV("dataport.corba_cdr.outport_ior",
 													str))
@@ -169,6 +172,9 @@ OutPortCorbaCdrProvider.new = function()
 	function obj:convertReturn(status, data)
 		if status == BufferStatus.BUFFER_OK then
 			self:onBufferRead(data)
+			if self._connector and self._connector._dataType then
+				data = self._connector:stampBytes("on_send", data, self._connector._dataType)
+			end
 			self:onSend(data)
 			return self._PortStatus.PORT_OK, data
 		elseif status == BufferStatus.BUFFER_ERROR then

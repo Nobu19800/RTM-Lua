@@ -93,6 +93,9 @@ PublisherFlush.new = function()
 			return self._retcode
 		end
 
+		if self.stampOnSend then
+			data = self:stampOnSend(data)
+		end
 		self:onSend(data)
 
 		self._retcode = self._consumer:put(data)

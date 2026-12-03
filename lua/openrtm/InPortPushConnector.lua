@@ -56,8 +56,11 @@ InPortPushConnector.new = function(info, provider, listeners, buffer)
 		end
 
 		if ret == BufferStatus.BUFFER_OK then
-			local Manager = require "openrtm.Manager"
-			data._data = Manager:instance():cdrUnmarshal(cdr._data, self._dataType)
+			data._data = self:transformData("deserialize", cdr._data, self._dataType)
+			if data._data == nil then
+				return DataPortStatus.PORT_ERROR
+			end
+			data._data = self:stampData("on_read", data._data)
 		end
 
 		if ret == BufferStatus.BUFFER_OK then
@@ -126,7 +129,7 @@ InPortPushConnector.new = function(info, provider, listeners, buffer)
 
 
 		--print(_data.data)
-		return self._buffer:write(data)
+		return self._buffer:write(self:stampBytes("on_received", data, self._dataType))
 	end
 
 	-- コネクタ接続時のコールバック呼び出し

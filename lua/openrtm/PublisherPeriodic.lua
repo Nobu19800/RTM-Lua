@@ -1,18 +1,29 @@
 ---------------------------------
 --! @file PublisherPeriodic.lua
---! @brief 別スレッドで周期的にデータを送信するパブリッシャ定義
+--! @brief 送信バッファを一定周期で処理するパブリッシャ
+--! @class PublisherPeriodic
 ---------------------------------
 
 --[[
 Copyright (c) 2017 Nobuhiko Miyamoto
 ]]
 
-local PublisherPeriodic= {}
+local PublisherNew = require "openrtm.PublisherNew"
+local PublisherFactory = require "openrtm.PublisherBase".PublisherFactory
+local PublisherPeriodic = {}
 --_G["openrtm.PublisherPeriodic"] = PublisherPeriodic
 
-PublisherPeriodic.init = function()
-	local obj = {}
-	return obj
+-- 周期駆動のパブリッシャを生成する
+-- @return パブリッシャ
+PublisherPeriodic.new = function()
+	return PublisherNew.new(true)
+end
+
+PublisherPeriodic.init = PublisherPeriodic.new
+
+-- periodicをパブリッシャファクトリに登録する
+function PublisherPeriodic.Init()
+	PublisherFactory:instance():addFactory("periodic", PublisherPeriodic.new, PublisherNew.Delete)
 end
 
 

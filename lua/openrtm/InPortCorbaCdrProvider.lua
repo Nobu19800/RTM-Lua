@@ -27,20 +27,23 @@ local ConnectorListener = require "openrtm.ConnectorListener"
 local ConnectorDataListenerType = ConnectorListener.ConnectorDataListenerType
 
 
--- CorbaCdrインターフェースのInPortProviderオブジェクト初期化
--- @return CorbaCdrインターフェースのInPortProviderオブジェクト
-InPortCorbaCdrProvider.new = function()
+-- 指定したIDLで入力側CDRサーバントを公開する
+-- @param repositoryId IDLリポジトリID（省略時はInPortCdr）
+-- @param interfaceType 転送形式（既定はcorba_cdr）
+-- @return プロバイダ
+InPortCorbaCdrProvider.new = function(repositoryId, interfaceType)
+	repositoryId = repositoryId or "IDL:OpenRTM/InPortCdr:1.0"
 	local obj = {}
 	--print(InPortProvider.new)
 	setmetatable(obj, {__index=InPortProvider.new()})
 	local Manager = require "openrtm.Manager"
 	obj._PortStatus = Manager:instance():getORB().types:lookup("::OpenRTM::PortStatus").labelvalue
-    obj:setInterfaceType("corba_cdr")
+    obj:setInterfaceType(interfaceType or "corba_cdr")
 
 	local orb = Manager:instance():getORB()
-	obj._svr = orb:newservant(obj, nil, "IDL:OpenRTM/InPortCdr:1.0")
+	obj._svr = orb:newservant(obj, nil, repositoryId)
 	local str = orb:tostring(obj._svr)
-	obj._objref = RTCUtil.getReference(orb, obj._svr, "IDL:OpenRTM/InPortCdr:1.0")
+	obj._objref = RTCUtil.getReference(orb, obj._svr, repositoryId)
 
 
 

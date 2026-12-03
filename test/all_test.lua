@@ -69,6 +69,7 @@ require "RingBuffer_test"
 require "SystemLogger_test"
 require "StringUtil_test"
 require "TimeValue_test"
+require "AddedFeatures_test"
 
 
 

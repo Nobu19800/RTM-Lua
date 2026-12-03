@@ -1,6 +1,12 @@
 local oil = require "oil"
 
 local ORB_Dummy_test = function()
+    -- ダミーORBによる差し替えをテスト後に元へ戻すため、元の状態を退避する。
+    local previousManager = package.loaded["openrtm.Manager"]
+    local previousFlag = ORB_Dummy_ENABLE
+    local previousMain, previousNewThread = oil.main, oil.newthread
+    local previousCorba, previousTasks = oil.corba, oil.tasks
+    local previousSuspend = previousTasks and previousTasks.suspend
     package.loaded["openrtm.Manager"] = nil
     ORB_Dummy_ENABLE = true
     local Manager = require "openrtm.Manager"
@@ -23,7 +29,7 @@ local ORB_Dummy_test = function()
 	
 	ORB_Dummy:loadidlfile("")
 
-    ns = Dummy_NameServer.new()
+    local ns = Dummy_NameServer.new()
     ns:rebind({{id="id",kind="kind"}},{})
     ns:unbind({{id="id",kind="kind"}})
     ns:bind_new_context({{id="id",kind="kind"}})
@@ -39,9 +45,11 @@ local ORB_Dummy_test = function()
 	local outportcdr = ORB_Dummy:newproxy("IOR:Dummy",nil,"IDL:omg.org/RTC/DataPullService:1.0")
 	outportcdr:pull()
 
-    package.loaded["openrtm.Manager"] = nil
-    ORB_Dummy_ENABLE = false
-    local Manager = require "openrtm.Manager"
+    oil.main, oil.newthread = previousMain, previousNewThread
+    oil.corba, oil.tasks = previousCorba, previousTasks
+    if previousTasks then previousTasks.suspend = previousSuspend end
+    package.loaded["openrtm.Manager"] = previousManager
+    ORB_Dummy_ENABLE = previousFlag
 end
 
 return ORB_Dummy_test

@@ -15,22 +15,19 @@ local InPortDSConsumer= {}
 
 local oil = require "oil"
 local InPortConsumer = require "openrtm.InPortConsumer"
-local CorbaConsumer = require "openrtm.CorbaConsumer"
+local InPortCorbaConsumerBase = require "openrtm.InPortCorbaConsumerBase"
 local DataPortStatus = require "openrtm.DataPortStatus"
 local NVUtil = require "openrtm.NVUtil"
 
 local Factory = require "openrtm.Factory"
 local InPortConsumerFactory = InPortConsumer.InPortConsumerFactory
-local RTCUtil = require "openrtm.RTCUtil"
 
 
 
 -- CorbaCdrインターフェースのInPortConsumerオブジェクト初期化
 -- @return CorbaCdrインターフェースのInPortConsumerオブジェクト
 InPortDSConsumer.new = function()
-	local obj = {}
-	setmetatable(obj, {__index=InPortConsumer.new()})
-	setmetatable(obj, {__index=CorbaConsumer.new()})
+	local obj = InPortCorbaConsumerBase.new("data_service", "IDL:omg.org/RTC/DataPushService:1.0")
 	local Manager = require "openrtm.Manager"
 	obj._rtcout = Manager:instance():getLogbuf("InPortDSConsumer")
     obj._properties = nil
@@ -73,184 +70,6 @@ InPortDSConsumer.new = function()
 	-- @param properties プロパティ
 	function obj:publishInterfaceProfile(properties)
     end
-    -- プロパティからインターフェース情報取得
-    -- オブジェクトリファレンスの設定
-            -- dataport.corba_cdr.inport_ior
-    -- dataport.corba_cdr.inport_ref
-    -- @param properties プロパティ
-    -- @return true：設定成功、false：設定失敗
-	function obj:subscribeInterface(properties)
-		self._rtcout:RTC_TRACE("subscribeInterface()")
-		if self:subscribeFromIor(properties) then
-			return true
-		end
-		if self:subscribeFromRef(properties) then
-			return true
-		end
-		return false
-    end
-    -- プロパティからインターフェース設定解除
-    -- IOR文字列、もしくはリファレンスを取得
-    -- dataport.corba_cdr.inport_ior
-    -- dataport.corba_cdr.inport_ref
-    -- @param properties プロパティ
-	function obj:unsubscribeInterface(properties)
-		self._rtcout:RTC_TRACE("unsubscribeInterface()")
-
-		if self:unsubscribeFromIor(properties) then
-			return
-		end
-
-		self:unsubscribeFromRef(properties)
-    end
-
-	-- IOR文字列からオブジェクトリファレンス設定
-	-- @param properties プロパティ
-	-- 以下からIOR文字列取得
-	-- dataport.corba_cdr.inport_ior
-	-- @return true：設定成功、false：設定失敗
-	function obj:subscribeFromIor(properties)
-		self._rtcout:RTC_TRACE("subscribeFromIor()")
-
-		local index = NVUtil.find_index(properties,
-                                           "dataport.data_service.inport_ior")
-		--print(index)
-		if index < 0 then
-			self._rtcout:RTC_ERROR("inport_ior not found")
-			return false
-		end
-
-		local ior = ""
-		if properties[index] ~= nil then
-			ior = NVUtil.any_from_any(properties[index].value)
-		end
-
-		if ior == "" then
-			self._rtcout:RTC_ERROR("inport_ior has no string")
-			return false
-		end
-
-		local orb = Manager:instance():getORB()
-
-		local _obj = RTCUtil.newproxy(orb, ior,"IDL:omg.org/RTC/DataPushService:1.0")
-
-
-		if _obj == nil then
-			self._rtcout:RTC_ERROR("invalid IOR string has been passed")
-			return false
-		end
-
-		if not self:setObject(_obj) then
-			self._rtcout:RTC_WARN("Setting object to consumer failed.")
-			return false
-		end
-
-		return true
-	end
-
-
-
-	-- オブジェクトからオブジェクトリファレンス設定
-	-- @param properties プロパティ
-	-- 以下からリファレンスを取得
-	-- dataport.corba_cdr.inport_ref
-	-- @return true：設定成功、false：設定失敗
-	function obj:subscribeFromRef(properties)
-		self._rtcout:RTC_TRACE("subscribeFromRef()")
-		local index = NVUtil.find_index(properties,
-										"dataport.data_service.inport_ref")
-		if index < 0 then
-			self._rtcout:RTC_ERROR("inport_ref not found")
-			return false
-		end
-
-		local _obj = NVUtil.any_from_any(properties[index].value)
-
-		local orb = Manager:instance():getORB()
-
-		_obj = orb:narrow(_obj, "IDL:omg.org/RTC/DataPushService:1.0")
-
-
-		if _obj == nil then
-			self._rtcout:RTC_ERROR("prop[inport_ref] is not objref")
-			return false
-		end
-
-
-		if not self:setObject(_obj) then
-			self._rtcout:RTC_ERROR("Setting object to consumer failed.")
-			return false
-		end
-
-		return true
-	end
-
-
-	-- IOR文字列からオブジェクトリファレンス設定解除
-	-- @param properties プロパティ
-	-- 以下からIOR文字列取得
-	-- dataport.corba_cdr.inport_ior
-	-- @return true：設定解除成功、false：設定解除失敗
-	function obj:unsubscribeFromIor(properties)
-		self._rtcout:RTC_TRACE("unsubscribeFromIor()")
-		local index = NVUtil.find_index(properties,
-										"dataport.data_service.inport_ior")
-		if index < 0 then
-			self._rtcout:RTC_ERROR("inport_ior not found")
-			return false
-		end
-
-
-		local ior = NVUtil.any_from_any(properties[index].value)
-
-
-		if ior == "" then
-			self._rtcout:RTC_ERROR("prop[inport_ior] is not string")
-			return false
-		end
-
-		local orb = Manager:instance():getORB()
-		local var = RTCUtil.newproxy(orb, ior,"IDL:omg.org/RTC/DataPushService:1.0")
-		if not NVUtil._is_equivalent(self:_ptr(true), var, self:_ptr(true).getObjRef, var.getObjRef) then
-			self._rtcout:RTC_ERROR("connector property inconsistency")
-			return false
-		end
-
-		self:releaseObject()
-		return true
-	end
-
-	-- オブジェクトからオブジェクトリファレンス設定解除
-	-- @param properties プロパティ
-	-- 以下からリファレンスを取得
-	-- dataport.corba_cdr.inport_ref
-	-- @return true：設定解除成功、false：設定解除失敗
-	function obj:unsubscribeFromRef(properties)
-		self._rtcout:RTC_TRACE("unsubscribeFromRef()")
-		local index = NVUtil.find_index(properties,
-										"dataport.data_service.inport_ref")
-
-		if index < 0 then
-			return false
-		end
-
-
-		local _obj = NVUtil.any_from_any(properties[index].value)
-
-
-		if _obj == nil then
-			return false
-		end
-
-		local obj_ptr = self:_ptr(true)
-
-		if obj_ptr == nil or not NVUtil._is_equivalent(obj_ptr, _obj, obj_ptr.getObjRef, _obj.getObjRef) then
-			return false
-		end
-
-		self:releaseObject()
-		return true
-	end
 
 	-- RTC::PortStatusをデータポートステータスに変換
 	function obj:convertReturnCode(ret)

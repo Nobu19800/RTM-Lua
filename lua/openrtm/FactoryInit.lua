@@ -27,9 +27,26 @@ local FactoryInit= function()
 	local NodeNumberingPolicy = require "openrtm.NodeNumberingPolicy"
 	local CdrRingBuffer = require "openrtm.CdrRingBuffer"
 	local PublisherFlush = require "openrtm.PublisherFlush"
+	local PublisherNew = require "openrtm.PublisherNew"
+	local PublisherPeriodic = require "openrtm.PublisherPeriodic"
+	local CORBA_CdrMemoryStream = require "openrtm.CORBA_CdrMemoryStream"
+	local ComponentObserverConsumer = require "openrtm.ComponentObserverConsumer"
+	local SharedMemory = require "openrtm.SharedMemory"
 	local LogstreamFile = require "openrtm.LogstreamFile"
 
 	CdrRingBuffer.Init()
+	CORBA_CdrMemoryStream.Init()
+	ComponentObserverConsumer.Init()
+	require("openrtm.InPortCSPConsumer").Init()
+	require("openrtm.InPortCSPProvider").Init()
+	require("openrtm.OutPortCSPConsumer").Init()
+	require("openrtm.OutPortCSPProvider").Init()
+	if SharedMemory.isAvailable() then
+		require("openrtm.InPortSHMConsumer").Init()
+		require("openrtm.InPortSHMProvider").Init()
+		require("openrtm.OutPortSHMConsumer").Init()
+		require("openrtm.OutPortSHMProvider").Init()
+	end
 
 	InPortCorbaCdrConsumer.Init()
 	InPortCorbaCdrProvider.Init()
@@ -48,6 +65,8 @@ local FactoryInit= function()
 	NodeNumberingPolicy.Init()
 
 	PublisherFlush.Init()
+	PublisherNew.Init()
+	PublisherPeriodic.Init()
 
 	LogstreamFile.Init()
 end

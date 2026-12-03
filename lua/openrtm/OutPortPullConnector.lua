@@ -12,6 +12,7 @@ local OutPortPullConnector= {}
 
 local OutPortConnector = require "openrtm.OutPortConnector"
 local DataPortStatus = require "openrtm.DataPortStatus"
+local BufferStatus = require "openrtm.BufferStatus"
 local CdrBufferBase = require "openrtm.CdrBufferBase"
 local CdrBufferFactory = CdrBufferBase.CdrBufferFactory
 local OutPortProvider = require "openrtm.OutPortProvider"
@@ -41,18 +42,20 @@ OutPortPullConnector.new = function(info, provider, listeners, buffer)
 			return DataPortStatus.PORT_OK
 		end
 
-		local Manager = require "openrtm.Manager"
+		self._dataType = data._type
+		local bytes = self:transformData("serialize", self:stampData("on_write", data._data), data._type)
+		if type(bytes) ~= "string" then
+			return DataPortStatus.PORT_ERROR
+		end
 
-		local cdr_data = Manager:instance():cdrMarshal(data._data, data._type)
-		--print(cdr_data)
-
-
-		if self._buffer ~= nil then
-			self._buffer:write(cdr_data)
-		else
+		if not self._buffer then
 			return DataPortStatus.UNKNOWN_ERROR
 		end
-		return DataPortStatus.PORT_OK
+		local status = self._buffer:write(bytes)
+		if status == BufferStatus.BUFFER_OK then return DataPortStatus.PORT_OK end
+		if status == BufferStatus.BUFFER_FULL then return DataPortStatus.BUFFER_FULL end
+		if status == BufferStatus.TIMEOUT then return DataPortStatus.BUFFER_TIMEOUT end
+		return DataPortStatus.PORT_ERROR
 	end
 
 	-- コネクタ切断

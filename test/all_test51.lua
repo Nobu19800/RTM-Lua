@@ -67,6 +67,7 @@ require "StateMachine_test"
 require "SystemLogger_test"
 require "StringUtil_test"
 require "TimeValue_test"
+require "AddedFeatures_test"
 
 
 local ORB_Dummy_test = require "ORB_Dummy_test"

@@ -181,6 +181,7 @@ RTObject.new = function(manager)
 	obj._outports = {}
 	obj._actionListeners = ComponentActionListeners.new()
 	obj._portconnListeners = PortConnectListeners.new()
+	obj._profileListeners = require("openrtm.ListenerHolder").new()
 	obj._svr = nil
 
 	obj._ReturnCode_t = obj._orb.types:lookup("::RTC::ReturnCode_t").labelvalue
@@ -326,8 +327,13 @@ RTObject.new = function(manager)
 	-- @param instance_name インスタンス名
 	function obj:setInstanceName(instance_name)
 		self._rtcout:RTC_TRACE("setInstanceName("..instance_name..")")
+		-- 同じ名前を再設定したときはプロファイル変更を通知しない。
+		local previous = self._profile.instance_name
 		self._properties:setProperty("instance_name",instance_name)
 		self._profile.instance_name = self._properties:getProperty("instance_name")
+		if previous ~= self._profile.instance_name then
+			self._profileListeners:notify("call", "instance_name")
+		end
 	end
 	-- 型名取得
 	-- @return 型名
@@ -345,6 +351,13 @@ RTObject.new = function(manager)
 	-- @param prop プロパティ
 	function obj:setProperties(prop)
 		self._rtcout:RTC_TRACE("setProperties()")
+		-- マージ前に差分を集め、プロファイルの更新後に変更キーをまとめて通知する。
+		local changed = {}
+		for _, key in ipairs(prop:propertyNames()) do
+			if self._properties:getProperty(key) ~= prop:getProperty(key) then
+				changed[#changed + 1] = key
+			end
+		end
 		self._properties:mergeProperties(prop)
 		self._profile.instance_name = self._properties:getProperty("instance_name")
 		self._profile.type_name = self._properties:getProperty("type_name")
@@ -352,6 +365,16 @@ RTObject.new = function(manager)
 		self._profile.version = self._properties:getProperty("version")
 		self._profile.vendor = self._properties:getProperty("vendor")
 		self._profile.category = self._properties:getProperty("category")
+		if #changed > 0 then
+			table.sort(changed)
+			self._profileListeners:notify("call", table.concat(changed, ", "))
+		end
+	end
+
+	-- コンポーネントプロファイル変更通知のホルダを取得する
+	-- @return 変更通知リスナーホルダ
+	function obj:getComponentProfileListeners()
+		return self._profileListeners
 	end
 
 	-- オブジェクトリファレンス取得

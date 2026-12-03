@@ -77,8 +77,12 @@ InPortPullConnector.new = function(info, consumer, listeners, buffer)
 		local ret = self._consumer:get(cdr_data)
 
 		if ret == DataPortStatus.PORT_OK then
-			local Manager = require "openrtm.Manager"
-			data._data = Manager:instance():cdrUnmarshal(cdr_data._data, self._dataType)
+			data._data = self:transformData("deserialize", cdr_data._data, self._dataType)
+			if data._data == nil then
+				return DataPortStatus.PORT_ERROR
+			end
+			data._data = self:stampData("on_received", data._data)
+			data._data = self:stampData("on_read", data._data)
 		end
 
 
